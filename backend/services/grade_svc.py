@@ -2,6 +2,7 @@
 """色牢度染厂台 · 色差判级（纺织印染主链，非冷链/坞检/矿样同骨）。"""
 from __future__ import annotations
 
+import sqlite3
 from typing import Any
 
 from db import audit, connect, now_iso
@@ -66,6 +67,11 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     old = get_item(item_id)
     if not old:
         raise ValueError("记录不存在")
+    # 已判凭证走染程切流账册（grade_ledger），通用写口禁止回刷
+    if old.get("status") == "已判":
+        raise ValueError("色差已判凭证已入染程切流账册，禁止回刷")
+    if status == "已判":
+        raise ValueError("判级落锤须走判级口并择定色差档，不得直接改状态")
     with connect() as conn:
         conn.execute(
             "UPDATE delta_grade SET status=?, updated_at=? WHERE id=?",
@@ -76,6 +82,42 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     item = get_item(item_id)
     if not item:
         raise ValueError("记录不存在")
+    return item
+
+
+def adjudge(item_id: int, rank: str, actor: str) -> dict[str, Any]:
+    """判级落锤：点封样前须择定工程形态（色差档）；已判只写一次并拒回刷。"""
+    from services.policy import validate_rank
+    if not rank:
+        raise ValueError("判级须择定色差档")
+    validate_rank(rank)
+    if rank == "待定":
+        raise ValueError("判级落锤不得仍为待定，须择定 A级 / B级 / 退染")
+    old = get_item(item_id)
+    if not old:
+        raise ValueError("记录不存在")
+    if old.get("status") == "已判":
+        raise ValueError("色差已判凭证已入染程切流账册，禁止回刷")
+    ts = now_iso()
+    try:
+        with connect() as conn:
+            # grade_ledger.grade_id 唯一：同一判级凭证只许落锤一次
+            conn.execute(
+                "INSERT INTO grade_ledger(grade_id, grade_no, lot_no, rank, actor, created_at)"
+                " VALUES (?,?,?,?,?,?)",
+                (item_id, old["grade_no"], old["lot_no"], rank, actor, ts),
+            )
+            conn.execute(
+                "UPDATE delta_grade SET rank=?, status='已判', updated_at=? WHERE id=?",
+                (rank, ts, item_id),
+            )
+            conn.commit()
+    except sqlite3.IntegrityError as exc:
+        raise ValueError("色差已判凭证已入染程切流账册，禁止回刷") from exc
+    audit("delta_grade", item_id, "adjudge", f"色差判级落锤 {rank}，凭证入染程切流账册", actor)
+    item = get_item(item_id)
+    if not item:
+        raise ValueError("写入后读取失败")
     return item
 
 

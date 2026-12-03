@@ -105,6 +105,20 @@ def can_seal_card(lot_no: str) -> dict[str, Any]:
     blockers = explain_blockers(lot_no)
     return {"ok": not blockers, "blockers": blockers, "lot_no": lot_no}
 
+
+def seal_lamp(lot_no: str) -> dict[str, Any]:
+    """联读齐套灯：色差待判（或任何阻断）一律红灯，灯与写口同读一份阻断。"""
+    reasons = explain_blockers(lot_no)
+    grade = latest_grade(lot_no)
+    return {
+        "lot_no": lot_no,
+        "sealable": not reasons,
+        "lamp": "green" if not reasons else "red",
+        "reasons": reasons,
+        "grade_status": str((grade or {}).get("status") or "缺失"),
+        "rank": (grade or {}).get("rank"),
+    }
+
 def snapshot(lot_no: str) -> dict[str, Any]:
     return {
         "lot_no": lot_no,
@@ -160,7 +174,7 @@ def refusal_examples() -> list[str]:
     ]
 
 def self_check() -> dict[str, Any]:
-    return {"helpers": ["cloth_ready", "recipe_fixed", "pad_fallen", "wash_ok", "rub_ok", "light_ok", "grade_pass", "explain_blockers", "can_seal_card"], "refusals": refusal_examples()}
+    return {"helpers": ["cloth_ready", "recipe_fixed", "pad_fallen", "wash_ok", "rub_ok", "light_ok", "grade_pass", "explain_blockers", "can_seal_card", "seal_lamp"], "refusals": refusal_examples()}
 
 
 def stage_matrix(lot_no: str) -> list[dict[str, Any]]:
@@ -279,5 +293,6 @@ def dye_report(lot_no: str) -> dict[str, Any]:
         "recipe_gate": recipe_gate_for_pad(lot_no),
         "grade_gate": grade_gate_for_card(lot_no),
         "seal": can_seal_card(lot_no),
+        "seal_lamp": seal_lamp(lot_no),
         "snapshot": snapshot(lot_no),
     }

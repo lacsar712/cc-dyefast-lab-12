@@ -2,6 +2,7 @@
 """色牢度染厂台 · 出厂色卡（纺织印染主链，非冷链/坞检/矿样同骨）。"""
 from __future__ import annotations
 
+import sqlite3
 from typing import Any
 
 from db import audit, connect, now_iso
@@ -10,6 +11,16 @@ from db import audit, connect, now_iso
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
     with connect() as conn:
         rows = conn.execute("SELECT * FROM shade_card ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def sealed_items(limit: int = 500) -> list[dict[str, Any]]:
+    """封样簿正式集合：只读已封样，待判/草稿被剔出正式集。"""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM shade_card WHERE status='已封样' ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
     return [dict(r) for r in rows]
 
 
@@ -32,6 +43,8 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
         raise ValueError("grade_no不能为空")
     if data.get("status") in (None, ""):
         raise ValueError("status不能为空")
+    if data.get("status") == "已封样":
+        raise ValueError("新建色卡不得直接已封样；封样须走封样口过联读闸并入封样账册")
 
 
     data["created_at"] = now_iso()
@@ -63,6 +76,8 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     old = get_item(item_id)
     if not old:
         raise ValueError("记录不存在")
+    if status == "已封样":
+        return _seal(old, actor)
     with connect() as conn:
         conn.execute(
             "UPDATE shade_card SET status=?, updated_at=? WHERE id=?",
@@ -74,6 +89,73 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     if not item:
         raise ValueError("记录不存在")
     return item
+
+
+def _seal(old: dict[str, Any], actor: str) -> dict[str, Any]:
+    """封样：联读闸（色差待判禁封）+ 同窗写锁，封样凭证只入正式账册一条轨。"""
+    from services import dye_gate
+
+    item_id = int(old["id"])
+    lot_no = str(old["lot_no"])
+
+    # 闸 1：封前快照先过联读，拒因直接取自联读条
+    gate = dye_gate.can_seal_card(lot_no)
+    if not gate["ok"]:
+        raise ValueError(gate["blockers"][0])
+    if old.get("status") == "已封样":
+        raise ValueError("该出厂色卡已封样，禁止重复封样")
+
+    grade = dye_gate.latest_grade(lot_no) or {}
+    ts = now_iso()
+    conn = sqlite3.connect(_db_path(), timeout=5.0)
+    try:
+        conn.row_factory = sqlite3.Row
+        # 闸 2：BEGIN IMMEDIATE 立即取写锁，并发封样在此排队，杜绝双成
+        conn.isolation_level = None
+        conn.execute("BEGIN IMMEDIATE")
+        cur = conn.execute("SELECT status FROM shade_card WHERE id=?", (item_id,)).fetchone()
+        if cur is None:
+            raise ValueError("记录不存在")
+        if cur["status"] == "已封样":
+            raise ValueError("该出厂色卡已封样，禁止重复封样")
+        # 锁内复核联读闸，防止取锁前色差被回退/改判
+        gate2 = dye_gate.can_seal_card(lot_no)
+        if not gate2["ok"]:
+            raise ValueError(gate2["blockers"][0])
+        conn.execute(
+            "UPDATE shade_card SET status='已封样', updated_at=? WHERE id=?",
+            (ts, item_id),
+        )
+        # 封样账册：lot_no / card_id 双唯一，同一批同窗禁止并写两份
+        conn.execute(
+            "INSERT INTO seal_ledger(lot_no, card_id, card_no, grade_no, rank, actor, created_at)"
+            " VALUES (?,?,?,?,?,?,?)",
+            (lot_no, item_id, old["card_no"], old["grade_no"],
+             str(grade.get("rank") or ""), actor, ts),
+        )
+        conn.commit()
+    except ValueError:
+        conn.rollback()
+        raise
+    except sqlite3.IntegrityError as exc:
+        conn.rollback()
+        raise ValueError("该批已封样，同窗封样禁止并写两份") from exc
+    except BaseException:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+    audit("shade_card", item_id, "seal", "出厂色卡封样，凭证入封样账册", actor)
+    item = get_item(item_id)
+    if not item:
+        raise ValueError("写入后读取失败")
+    return item
+
+
+def _db_path():
+    from db import DB_PATH
+    return DB_PATH
 
 
 def search_keyword(kw: str) -> list[dict[str, Any]]:

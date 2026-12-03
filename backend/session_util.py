@@ -6,6 +6,7 @@ from itsdangerous import BadSignature, URLSafeSerializer
 
 SECRET = os.environ.get("DYEFAST_SECRET", "dyefast-dev-secret-key-32bytes!!")
 COOKIE = "dyefast_session"
+COOKIE_SECURE = os.environ.get("DYEFAST_COOKIE_SECURE", "0") == "1"
 _ser = URLSafeSerializer(SECRET, salt="cc-dyefast-session")
 
 def read_session(req) -> dict[str, Any]:
@@ -19,7 +20,8 @@ def read_session(req) -> dict[str, Any]:
         return {}
 
 def set_cookie(resp, data: dict[str, Any]) -> None:
-    resp.set_cookie(COOKIE, _ser.dumps(data), path="/", http_only=True, same_site="Lax")
+    resp.set_cookie(COOKIE, _ser.dumps(data), path="/", http_only=True,
+                    same_site="Lax", secure=COOKIE_SECURE)
 
 def clear_cookie(resp) -> None:
     resp.unset_cookie(COOKIE, path="/")

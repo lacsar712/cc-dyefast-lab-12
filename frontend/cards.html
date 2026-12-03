@@ -31,6 +31,19 @@
       </form>
     </section>
     <section class="card">
+      <h2>联读齐套灯 · 封样</h2>
+      <p class="muted">色差待判红灯禁封；拒因与联读条同源，灯红时封样按钮不可点。</p>
+      <div class="row">
+        <label>坯布批号<input id="seal-lot" placeholder="例如 LOT-玄青21" /></label>
+        <button type="button" id="btn-seal-lamp">看灯</button>
+      </div>
+      <div id="seal-lamp-box" class="muted">尚未看灯</div>
+      <form id="seal-form" class="row" data-write-only>
+        <label>色卡编号<input id="seal-card-id" type="number" min="1" required /></label>
+        <button type="submit" id="btn-seal" data-write-only disabled>封样</button>
+      </form>
+    </section>
+    <section class="card">
       <h2>工序汇总</h2>
       <pre id="summary-box" class="mono"></pre>
       <p class="muted">主链：坯布入厂 → 染液配方 → 轧染开车 → 皂洗/摩擦/日晒牢度 → 色差判级 → 出厂色卡</p>

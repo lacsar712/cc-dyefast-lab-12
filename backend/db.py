@@ -114,6 +114,25 @@ CREATE TABLE IF NOT EXISTS audit_trail (
     actor TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS grade_ledger (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    grade_id INTEGER NOT NULL UNIQUE,
+    grade_no TEXT NOT NULL,
+    lot_no TEXT NOT NULL,
+    rank TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS seal_ledger (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    lot_no TEXT NOT NULL UNIQUE,
+    card_id INTEGER NOT NULL UNIQUE,
+    card_no TEXT NOT NULL,
+    grade_no TEXT NOT NULL,
+    rank TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 """
 
 BUSINESS_TABLES = (

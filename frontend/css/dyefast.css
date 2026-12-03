@@ -95,6 +95,27 @@ table.data th, table.data td {
 .st-ok { color: var(--ok); font-weight: 600; }
 .st-warn { color: var(--warn); font-weight: 600; }
 .st-bad { color: var(--bad); font-weight: 600; }
+.lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-weight: 700;
+}
+.lamp::before {
+  content: "";
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+.lamp-green { color: var(--ok); background: rgba(111, 191, 115, 0.12); }
+.lamp-red { color: var(--bad); background: rgba(224, 112, 112, 0.12); }
+.lamp-reasons { margin: 0.45rem 0 0; padding-left: 1.1rem; }
+.lamp-reasons li { color: var(--warn); font-size: 0.88rem; }
 .flash {
   background: #3a2420;
   border: 1px solid var(--bad);

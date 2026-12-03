@@ -32,6 +32,22 @@
       </form>
     </section>
     <section class="card">
+      <h2>判级落锤（待判 → 已判）</h2>
+      <p class="muted">点封样前须择定工程形态（色差档）；已判凭证入染程切流账册，禁止回刷。</p>
+      <form id="adjudge-form" class="row" data-write-only>
+        <label>判级编号<input id="adjudge-id" type="number" min="1" required /></label>
+        <label>色差档
+          <select id="adjudge-rank" required>
+            <option value="">请择定</option>
+            <option value="A级">A级</option>
+            <option value="B级">B级</option>
+            <option value="退染">退染</option>
+          </select>
+        </label>
+        <button type="submit" data-write-only>判级落锤</button>
+      </form>
+    </section>
+    <section class="card">
       <h2>工序汇总</h2>
       <pre id="summary-box" class="mono"></pre>
       <p class="muted">主链：坯布入厂 → 染液配方 → 轧染开车 → 皂洗/摩擦/日晒牢度 → 色差判级 → 出厂色卡</p>

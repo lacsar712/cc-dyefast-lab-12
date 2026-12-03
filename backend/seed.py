@@ -79,8 +79,24 @@ def seed_data() -> None:
             "INSERT INTO shade_card(card_no, lot_no, grade_no, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
             ("SC-靛蓝07", "LOT-靛蓝07", "DG-01", "已封样", "seed", "seed", ts, ts),
         )
+        # 已判凭证入染程切流账册，已封样凭证入封样账册（双轨各自只写正式集合）
+        conn.execute(
+            "INSERT INTO grade_ledger(grade_id, grade_no, lot_no, rank, actor, created_at)"
+            " SELECT id, grade_no, lot_no, rank, 'seed', ? FROM delta_grade WHERE grade_no='DG-01'",
+            (ts,),
+        )
+        conn.execute(
+            "INSERT INTO seal_ledger(lot_no, card_id, card_no, grade_no, rank, actor, created_at)"
+            " SELECT lot_no, id, card_no, grade_no, 'A级', 'seed', ? FROM shade_card WHERE card_no='SC-靛蓝07'",
+            (ts,),
+        )
         conn.execute(
             "INSERT INTO shade_card(card_no, lot_no, grade_no, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
             ("SC-秋香03", "LOT-秋香03", "DG-02", "草稿色卡", "seed", "seed", ts, ts),
+        )
+        conn.execute(
+            "INSERT INTO grade_ledger(grade_id, grade_no, lot_no, rank, actor, created_at)"
+            " SELECT id, grade_no, lot_no, rank, 'seed', ? FROM delta_grade WHERE grade_no='DG-02'",
+            (ts,),
         )
         conn.commit()
